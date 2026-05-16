@@ -1,0 +1,8 @@
+<RCC>
+    <qresource prefix="/">
+        <file>images/logo.png</file>
+        <file>images/ustc_logo_side.png</file>
+        <file>images/Perry.png</file>
+        <file>images/ustc_logo_fig.png</file>
+    </qresource>
+</RCC>

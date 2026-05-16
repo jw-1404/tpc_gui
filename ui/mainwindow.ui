@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1000</width>
+    <height>653</height>
+   </rect>
+  </property>
+  <property name="font">
+   <font>
+    <family>Segoe UI</family>
+    <pointsize>9</pointsize>
+    <bold>false</bold>
+    <underline>false</underline>
+   </font>
+  </property>
+  <property name="windowTitle">
+   <string>AlphaBetaTPC</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true"/>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QHBoxLayout" name="horizontalLayout">
+    <item>
+     <widget class="QLabel" name="perry">
+      <property name="font">
+       <font>
+        <family>CodeNewRoman Nerd Font Mono</family>
+        <pointsize>12</pointsize>
+        <bold>true</bold>
+        <underline>false</underline>
+       </font>
+      </property>
+      <property name="text">
+       <string/>
+      </property>
+      <property name="pixmap">
+       <pixmap resource="../res/images.qrc">:/images/Perry.png</pixmap>
+      </property>
+      <property name="alignment">
+       <set>Qt::AlignCenter</set>
+      </property>
+     </widget>
+    </item>
+    <item>
+     <widget class="QLabel" name="ustc">
+      <property name="font">
+       <font>
+        <family>CodeNewRoman Nerd Font Mono</family>
+        <pointsize>12</pointsize>
+        <bold>true</bold>
+        <underline>false</underline>
+       </font>
+      </property>
+      <property name="text">
+       <string/>
+      </property>
+      <property name="pixmap">
+       <pixmap resource="../res/images.qrc">:/images/ustc_logo_fig.png</pixmap>
+      </property>
+      <property name="alignment">
+       <set>Qt::AlignCenter</set>
+      </property>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QMenuBar" name="menubar">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>1000</width>
+     <height>21</height>
+    </rect>
+   </property>
+   <widget class="QMenu" name="menuSocket">
+    <property name="title">
+     <string>Socket</string>
+    </property>
+    <addaction name="actionSiTCP"/>
+    <addaction name="actionConfigDPU"/>
+   </widget>
+   <widget class="QMenu" name="menu_File">
+    <property name="title">
+     <string>&amp;File</string>
+    </property>
+    <addaction name="action_Open"/>
+    <addaction name="action_Save"/>
+   </widget>
+   <widget class="QMenu" name="menuAnalysis">
+    <property name="title">
+     <string>Analysis</string>
+    </property>
+    <addaction name="actionDataAnalysis"/>
+    <addaction name="actionVisualization"/>
+   </widget>
+   <widget class="QMenu" name="menuMiscellaneous">
+    <property name="title">
+     <string>Miscellaneous</string>
+    </property>
+    <addaction name="action_HV_Calculator"/>
+   </widget>
+   <widget class="QMenu" name="menuTMVA">
+    <property name="title">
+     <string>TMVA</string>
+    </property>
+    <addaction name="actionTMVAClassification"/>
+   </widget>
+   <addaction name="menu_File"/>
+   <addaction name="menuSocket"/>
+   <addaction name="menuAnalysis"/>
+   <addaction name="menuTMVA"/>
+   <addaction name="menuMiscellaneous"/>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+  <action name="action_Open">
+   <property name="text">
+    <string>&amp;Open</string>
+   </property>
+   <property name="font">
+    <font/>
+   </property>
+  </action>
+  <action name="action_Save">
+   <property name="text">
+    <string>&amp;Save</string>
+   </property>
+   <property name="font">
+    <font/>
+   </property>
+  </action>
+  <action name="actionSiTCP">
+   <property name="text">
+    <string>SiTCP</string>
+   </property>
+   <property name="font">
+    <font/>
+   </property>
+  </action>
+  <action name="actionDataAnalysis">
+   <property name="text">
+    <string>DataAnalysis</string>
+   </property>
+   <property name="font">
+    <font/>
+   </property>
+  </action>
+  <action name="actionVisualization">
+   <property name="text">
+    <string>Visualization</string>
+   </property>
+   <property name="font">
+    <font/>
+   </property>
+  </action>
+  <action name="actionConfigDPU">
+   <property name="text">
+    <string>ConfigDPU</string>
+   </property>
+   <property name="font">
+    <font/>
+   </property>
+  </action>
+  <action name="action_HV_Calculator">
+   <property name="text">
+    <string>HV Calculator</string>
+   </property>
+   <property name="font">
+    <font/>
+   </property>
+  </action>
+  <action name="actionTMVA">
+   <property name="text">
+    <string>TMVA</string>
+   </property>
+  </action>
+  <action name="actionTMVAClassification">
+   <property name="text">
+    <string>Classification</string>
+   </property>
+   <property name="font">
+    <font/>
+   </property>
+  </action>
+ </widget>
+ <resources>
+  <include location="../res/images.qrc"/>
+ </resources>
+ <connections/>
+</ui>
