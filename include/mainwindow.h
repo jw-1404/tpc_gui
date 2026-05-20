@@ -3,7 +3,6 @@
 
 #include "formcfgdpu.h"
 #include "formdataanalysis.h"
-#include "formhvcalculator.h"
 #include "formsitcp.h"
 #include "formtmva.h"
 #include "formvisualization.h"
@@ -38,7 +37,6 @@ class MainWindow : public QMainWindow
     FormSiTCP *formSiTCP = nullptr;
     FormDataAnalysis *formDataAnalysis = nullptr;
     FormCfgDPU *formCfgDPU = nullptr;
-    FormHVCalculator *formHVCalculator = nullptr;
     FormTMVA *formTMVA = nullptr;
     void AddWidget(QVBoxLayout *&layout, QWidget *widget);
 
@@ -53,7 +51,5 @@ class MainWindow : public QMainWindow
     void on_actionVisualization_triggered();
 
     void on_actionTMVAClassification_triggered();
-
-    void on_action_HV_Calculator_triggered();
 };
 #endif // MAINWINDOW_H

@@ -94,11 +94,6 @@ void MainWindow::on_actionSiTCP_triggered()
         delete formVisualization;
         formVisualization = nullptr;
     }
-    if (formHVCalculator != nullptr)
-    {
-        delete formHVCalculator;
-        formHVCalculator = nullptr;
-    }
     formSiTCP = new FormSiTCP(this);
     AddWidget(vLayout, formSiTCP);
 }
@@ -124,11 +119,6 @@ void MainWindow::on_actionConfigDPU_triggered()
     {
         delete formVisualization;
         formVisualization = nullptr;
-    }
-    if (formHVCalculator != nullptr)
-    {
-        delete formHVCalculator;
-        formHVCalculator = nullptr;
     }
     formCfgDPU = new FormCfgDPU(this);
     AddWidget(vLayout, formCfgDPU);
@@ -156,11 +146,6 @@ void MainWindow::on_actionDataAnalysis_triggered()
         delete formVisualization;
         formVisualization = nullptr;
     }
-    if (formHVCalculator != nullptr)
-    {
-        delete formHVCalculator;
-        formHVCalculator = nullptr;
-    }
     formDataAnalysis = new FormDataAnalysis(this);
     AddWidget(vLayout, formDataAnalysis);
 }
@@ -186,11 +171,6 @@ void MainWindow::on_actionVisualization_triggered()
     {
         delete formTMVA;
         formTMVA = nullptr;
-    }
-    if (formHVCalculator != nullptr)
-    {
-        delete formHVCalculator;
-        formHVCalculator = nullptr;
     }
     formVisualization = new FormVisualization(this);
     AddWidget(vLayout, formVisualization);
@@ -218,44 +198,8 @@ void MainWindow::on_actionTMVAClassification_triggered()
         delete formVisualization;
         formVisualization = nullptr;
     }
-    if (formHVCalculator != nullptr)
-    {
-        delete formHVCalculator;
-        formHVCalculator = nullptr;
-    }
     formTMVA = new FormTMVA(this);
     AddWidget(vLayout, formTMVA);
-}
-
-void MainWindow::on_action_HV_Calculator_triggered()
-{
-    if (formTMVA != nullptr)
-    {
-        delete formTMVA;
-        formTMVA = nullptr;
-    }
-    if (formDataAnalysis != nullptr)
-    {
-        delete formDataAnalysis;
-        formDataAnalysis = nullptr;
-    }
-    if (formSiTCP != nullptr)
-    {
-        delete formSiTCP;
-        formSiTCP = nullptr;
-    }
-    if (formCfgDPU != nullptr)
-    {
-        delete formCfgDPU;
-        formCfgDPU = nullptr;
-    }
-    if (formVisualization != nullptr)
-    {
-        delete formVisualization;
-        formVisualization = nullptr;
-    }
-    formHVCalculator = new FormHVCalculator(this);
-    AddWidget(vLayout, formHVCalculator);
 }
 
 void MainWindow::AddWidget(QVBoxLayout *&layout, QWidget *widget)
