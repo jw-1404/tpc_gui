@@ -4,7 +4,6 @@
 #include "formcfgdpu.h"
 #include "formdataanalysis.h"
 #include "formsitcp.h"
-#include "formtmva.h"
 #include "formvisualization.h"
 #include <QMainWindow>
 #include <QVBoxLayout>
@@ -37,7 +36,6 @@ class MainWindow : public QMainWindow
     FormSiTCP *formSiTCP = nullptr;
     FormDataAnalysis *formDataAnalysis = nullptr;
     FormCfgDPU *formCfgDPU = nullptr;
-    FormTMVA *formTMVA = nullptr;
     void AddWidget(QVBoxLayout *&layout, QWidget *widget);
 
   private slots:
@@ -49,7 +47,5 @@ class MainWindow : public QMainWindow
 
     void on_actionDataAnalysis_triggered();
     void on_actionVisualization_triggered();
-
-    void on_actionTMVAClassification_triggered();
 };
 #endif // MAINWINDOW_H

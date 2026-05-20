@@ -2,6 +2,7 @@
 #include "MapExtract.h"
 #include "TF1.h"
 #include <QMetaObject>
+#include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <filesystem>
@@ -569,7 +570,7 @@ template <size_t size> Statistics MapExtract::CalculateStatistics(const uint16_t
     {
         double dMeanFirstBase = std::accumulate(data, data + BASELINEPOINTS, 0.0) / BASELINEPOINTS;
         double dMeanLastBase = std::accumulate(data + size - BASELINEPOINTS, data + size, 0.0) / BASELINEPOINTS;
-        stats.subMean = std::min(dMeanFirstBase, dMeanLastBase);
+        stats.subMean = (std::min)(dMeanFirstBase, dMeanLastBase);
     }
 
     stats.amplitude = stats.max - stats.subMean;

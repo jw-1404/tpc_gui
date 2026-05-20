@@ -100,16 +100,9 @@
     <addaction name="actionDataAnalysis"/>
     <addaction name="actionVisualization"/>
    </widget>
-   <widget class="QMenu" name="menuTMVA">
-    <property name="title">
-     <string>TMVA</string>
-    </property>
-    <addaction name="actionTMVAClassification"/>
-   </widget>
    <addaction name="menu_File"/>
    <addaction name="menuSocket"/>
    <addaction name="menuAnalysis"/>
-   <addaction name="menuTMVA"/>
   </widget>
   <widget class="QStatusBar" name="statusbar"/>
   <action name="action_Open">
@@ -155,19 +148,6 @@
   <action name="actionConfigDPU">
    <property name="text">
     <string>ConfigDPU</string>
-   </property>
-   <property name="font">
-    <font/>
-   </property>
-  </action>
-  <action name="actionTMVA">
-   <property name="text">
-    <string>TMVA</string>
-   </property>
-  </action>
-  <action name="actionTMVAClassification">
-   <property name="text">
-    <string>Classification</string>
    </property>
    <property name="font">
     <font/>

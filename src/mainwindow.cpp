@@ -74,11 +74,6 @@ void MainWindow::on_action_Save_triggered()
 
 void MainWindow::on_actionSiTCP_triggered()
 {
-    if (formTMVA != nullptr)
-    {
-        delete formTMVA;
-        formTMVA = nullptr;
-    }
     if (formCfgDPU != nullptr)
     {
         delete formCfgDPU;
@@ -104,11 +99,6 @@ void MainWindow::on_actionConfigDPU_triggered()
     {
         delete formSiTCP;
         formSiTCP = nullptr;
-    }
-    if (formTMVA != nullptr)
-    {
-        delete formTMVA;
-        formTMVA = nullptr;
     }
     if (formDataAnalysis != nullptr)
     {
@@ -136,11 +126,6 @@ void MainWindow::on_actionDataAnalysis_triggered()
         delete formCfgDPU;
         formCfgDPU = nullptr;
     }
-    if (formTMVA != nullptr)
-    {
-        delete formTMVA;
-        formTMVA = nullptr;
-    }
     if (formVisualization != nullptr)
     {
         delete formVisualization;
@@ -167,39 +152,8 @@ void MainWindow::on_actionVisualization_triggered()
         delete formCfgDPU;
         formCfgDPU = nullptr;
     }
-    if (formTMVA != nullptr)
-    {
-        delete formTMVA;
-        formTMVA = nullptr;
-    }
     formVisualization = new FormVisualization(this);
     AddWidget(vLayout, formVisualization);
-}
-
-void MainWindow::on_actionTMVAClassification_triggered()
-{
-    if (formDataAnalysis != nullptr)
-    {
-        delete formDataAnalysis;
-        formDataAnalysis = nullptr;
-    }
-    if (formSiTCP != nullptr)
-    {
-        delete formSiTCP;
-        formSiTCP = nullptr;
-    }
-    if (formCfgDPU != nullptr)
-    {
-        delete formCfgDPU;
-        formCfgDPU = nullptr;
-    }
-    if (formVisualization != nullptr)
-    {
-        delete formVisualization;
-        formVisualization = nullptr;
-    }
-    formTMVA = new FormTMVA(this);
-    AddWidget(vLayout, formTMVA);
 }
 
 void MainWindow::AddWidget(QVBoxLayout *&layout, QWidget *widget)

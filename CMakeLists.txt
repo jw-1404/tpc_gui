@@ -17,7 +17,8 @@ if(NOT ROOT_qt6web_FOUND)
     message(FATAL_ERROR "ROOT must be built with Qt6 web support.")
 endif()
 
-include(${ROOT_USE_FILE})
+# include(${ROOT_USE_FILE})
+include_directories(${ROOT_INCLUDE_DIRS})
 
 file(GLOB PROJECT_SOURCES
     main.cpp
@@ -39,17 +40,17 @@ target_link_libraries(AlphaBetaTPC PRIVATE
     Qt6::WebEngineCore
     Qt6::WebEngineWidgets
     Qt6::Svg
+    ${ROOT_LIBRARIES}
+    ROOT::Hist
     ROOT::ROOTWebDisplay
     ROOT::ROOTQt6WebDisplay
     ROOT::Gpad
     ROOT::WebGui6
     ROOT::ROOTGpadv7
     ROOT::ROOTCanvasPainter
-    ROOT::Geom
-    ROOT::ROOTBrowserv7
-    ROOT::ROOTGeomViewer
-    ROOT::TMVA
-    ROOT::TMVAGui
+    # ROOT::Geom
+    # ROOT::ROOTBrowserv7
+    # ROOT::ROOTGeomViewer
 )
 target_include_directories(AlphaBetaTPC PRIVATE
     ${PROJECT_SOURCE_DIR}/ui
@@ -57,6 +58,8 @@ target_include_directories(AlphaBetaTPC PRIVATE
 )
 
 if(WIN32)
+    target_compile_definitions(AlphaBetaTPC PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+
     if(MSVC)
         target_link_options(AlphaBetaTPC PRIVATE /STACK:2097152)
     elseif(MINGW)
