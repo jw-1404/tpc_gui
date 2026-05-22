@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(AlphaBetaTPC VERSION 0.1 LANGUAGES CXX)
+project(tpc_gui VERSION 0.1 LANGUAGES CXX)
 
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
@@ -25,12 +25,12 @@ file(GLOB PROJECT_SOURCES
     ${PROJECT_SOURCE_DIR}/res/*.qrc
     )
 
-qt_add_executable(AlphaBetaTPC
+qt_add_executable(tpc_gui
     MANUAL_FINALIZATION
     ${PROJECT_SOURCES}
 )
 
-target_link_libraries(AlphaBetaTPC PRIVATE
+target_link_libraries(tpc_gui PRIVATE
     Qt6::Core
     Qt6::Widgets
     Qt6::Network
@@ -49,43 +49,43 @@ target_link_libraries(AlphaBetaTPC PRIVATE
     # ROOT::ROOTBrowserv7
     # ROOT::ROOTGeomViewer
 )
-target_include_directories(AlphaBetaTPC PRIVATE
+target_include_directories(tpc_gui PRIVATE
     ${PROJECT_SOURCE_DIR}/ui
     ${PROJECT_SOURCE_DIR}/include
     ${ROOT_INCLUDE_DIRS}
 )
 
 if(WIN32)
-    target_sources(AlphaBetaTPC PRIVATE ${PROJECT_SOURCE_DIR}/res/icon.rc)
+    target_sources(tpc_gui PRIVATE ${PROJECT_SOURCE_DIR}/res/icon.rc)
 endif()
 
 if(WIN32)
-    target_compile_definitions(AlphaBetaTPC PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_compile_definitions(tpc_gui PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 
     if(MSVC)
-        target_link_options(AlphaBetaTPC PRIVATE /STACK:2097152)
+        target_link_options(tpc_gui PRIVATE /STACK:2097152)
     elseif(MINGW)
-        target_link_options(AlphaBetaTPC PRIVATE -Wl,--stack,2097152)
+        target_link_options(tpc_gui PRIVATE -Wl,--stack,2097152)
     endif()
 endif()
 
-add_custom_command(TARGET AlphaBetaTPC POST_BUILD
+add_custom_command(TARGET tpc_gui POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${PROJECT_SOURCE_DIR}/cmd"
-            "$<TARGET_FILE_DIR:AlphaBetaTPC>/cmd"
+            "$<TARGET_FILE_DIR:tpc_gui>/cmd"
     VERBATIM
 )
 
-set_target_properties(AlphaBetaTPC PROPERTIES
+set_target_properties(tpc_gui PROPERTIES
     WIN32_EXECUTABLE TRUE
 )
 
 include(GNUInstallDirs)
-install(TARGETS AlphaBetaTPC
+install(TARGETS tpc_gui
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/cmd"
     DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
-qt_finalize_executable(AlphaBetaTPC)
+qt_finalize_executable(tpc_gui)

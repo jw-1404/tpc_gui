@@ -1,7 +1,7 @@
-#define MyAppName "AlphaBetaTPC"
+#define MyAppName "tpc_gui"
 #define MyAppVersion "1.0.0"
 #define MyAppPublisher "Jinawei"
-#define MyAppExeName "AlphaBetaTPC.exe"
+#define MyAppExeName "tpc_gui.exe"
 #define MyAppLauncherName "start.bat"
 
 [Setup]
@@ -12,7 +12,7 @@ AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 OutputDir=output
-OutputBaseFilename=AlphaBetaTPC_Setup
+OutputBaseFilename=tpc_gui_Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

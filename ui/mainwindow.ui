@@ -19,7 +19,7 @@
    </font>
   </property>
   <property name="windowTitle">
-   <string>AlphaBetaTPC</string>
+   <string>tpc_gui</string>
   </property>
   <property name="styleSheet">
    <string notr="true"/>
