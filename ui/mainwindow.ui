@@ -79,12 +79,6 @@
      <height>21</height>
     </rect>
    </property>
-   <widget class="QMenu" name="menuSocket">
-    <property name="title">
-     <string>Socket</string>
-    </property>
-    <addaction name="actionConfigDPU"/>
-   </widget>
    <widget class="QMenu" name="menu_File">
     <property name="title">
      <string>&amp;File</string>
@@ -92,16 +86,10 @@
     <addaction name="action_Open"/>
     <addaction name="action_Save"/>
    </widget>
-   <widget class="QMenu" name="menuAnalysis">
-    <property name="title">
-     <string>Analysis</string>
-    </property>
-    <addaction name="actionDataAnalysis"/>
-    <addaction name="actionVisualization"/>
-   </widget>
    <addaction name="menu_File"/>
-   <addaction name="menuSocket"/>
-   <addaction name="menuAnalysis"/>
+   <addaction name="actionConfigDPU"/>
+   <addaction name="actionDataAnalysis"/>
+   <addaction name="actionVisualization"/>
   </widget>
   <widget class="QStatusBar" name="statusbar"/>
   <action name="action_Open">
@@ -122,7 +110,7 @@
   </action>
   <action name="actionDataAnalysis">
    <property name="text">
-    <string>DataAnalysis</string>
+    <string>Analysis</string>
    </property>
    <property name="font">
     <font/>
@@ -138,7 +126,7 @@
   </action>
   <action name="actionConfigDPU">
    <property name="text">
-    <string>ConfigDPU</string>
+    <string>DAQ</string>
    </property>
    <property name="font">
     <font/>
