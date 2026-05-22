@@ -1,13 +1,15 @@
 #include "formdataanalysis.h"
 #include "../ui/ui_formdataanalysis.h"
 #include "DataAnalysis.h"
+#include <QMetaObject>
+#include <QMetaType>
 #include <qfiledialog.h>
 #include <qobject.h>
 
 FormDataAnalysis::FormDataAnalysis(QWidget *parent) : QWidget(parent), ui(new Ui::FormDataAnalysis)
 {
+    qRegisterMetaType<DataAnalysisSignal>("DataAnalysisSignal");
     ui->setupUi(this);
-    dataAnalysis = new DataAnalysis();
     paramExtractData.pbIsTriggerMode = false;
     paramExtractData.pTPCType = kSmallTPC;
     paramWriteConfig.pbIsTimeCharge = false;
@@ -84,17 +86,7 @@ FormDataAnalysis::FormDataAnalysis(QWidget *parent) : QWidget(parent), ui(new Ui
     ui->lineEdit_RC2_C->setText(QString::number(paramWriteFilter.pdRC2_C));
     ui->lineEdit_OutBaseline->setText(QString::number(paramWriteFilter.pdCR_OutputBaseline));
     ui->lineEdit_AdjBaseline->setText(QString::number(paramWriteFilter.pdCR_AdjustBaseline));
-
     ui->progressBar->setValue(0);
-    QObject::connect(dataAnalysis, &DataAnalysis::SignalDataAnalysis, this, [&](DataAnalysisSignal signal) {
-        if (signal.sMessage != "")
-        {
-            ui->textBrowser->append(signal.sMessage);
-        }
-        if (signal.iProgress >= 0 && signal.iProgress <= 100)
-            ui->progressBar->setValue(signal.iProgress);
-        // ui->progressBar->setValue(progress);
-    });
 }
 
 FormDataAnalysis::~FormDataAnalysis()
@@ -105,21 +97,10 @@ FormDataAnalysis::~FormDataAnalysis()
         if (tDataAnalysis->joinable())
             tDataAnalysis->join();
     }
-    QObject::disconnect(dataAnalysis, nullptr, nullptr, nullptr);
-    // if (settings)
-    // {
-    //     delete settings;
-    //     settings = nullptr;
-    // }
-    // if (dataAnalysis != nullptr)
-    // {
-    //     delete dataAnalysis;
-    //     dataAnalysis = nullptr;
-    // }
     delete ui;
 }
 
-void FormDataAnalysis::startTask(std::function<void()> task)
+void FormDataAnalysis::startTask(std::function<void(DataAnalysis &)> task)
 {
     std::lock_guard<std::mutex> lock(operationMutex);
     if (tDataAnalysis != nullptr)
@@ -127,7 +108,18 @@ void FormDataAnalysis::startTask(std::function<void()> task)
         if (tDataAnalysis->joinable())
             tDataAnalysis->join();
     }
-    tDataAnalysis = std::make_unique<std::thread>(task);
+    tDataAnalysis = std::make_unique<std::thread>([this, task]() {
+        DataAnalysis dataAnalysis;
+        QObject::connect(&dataAnalysis, &DataAnalysis::SignalDataAnalysis, this, [this](DataAnalysisSignal signal) {
+            if (signal.sMessage != "")
+            {
+                ui->textBrowser->append(signal.sMessage);
+            }
+            if (signal.iProgress >= 0 && signal.iProgress <= 100)
+                ui->progressBar->setValue(signal.iProgress);
+        });
+        task(dataAnalysis);
+    });
 }
 
 void FormDataAnalysis::on_radioButton_Baseline_toggled(bool checked)
@@ -167,25 +159,28 @@ void FormDataAnalysis::on_pushButton_OpenDataFile_clicked()
 
 void FormDataAnalysis::on_pushButton_BegExtract_clicked()
 {
-    startTask([this]() {
-        dataAnalysis->SetExtractDataParam(paramExtractData);
-        dataAnalysis->Dat2Root();
+    ParamExtractData param = paramExtractData;
+    startTask([param](DataAnalysis &dataAnalysis) {
+        dataAnalysis.SetExtractDataParam(param);
+        dataAnalysis.Dat2Root();
     });
 }
 
 void FormDataAnalysis::on_pushButton_AntiCoincidence_clicked()
 {
-    startTask([this]() {
-        dataAnalysis->SetExtractDataParam(paramExtractData);
-        dataAnalysis->AntiCoincidence();
+    ParamExtractData param = paramExtractData;
+    startTask([param](DataAnalysis &dataAnalysis) {
+        dataAnalysis.SetExtractDataParam(param);
+        dataAnalysis.AntiCoincidence();
     });
 }
 
 void FormDataAnalysis::on_pushButton_ExtractFeatures_clicked()
 {
-    startTask([this]() {
-        dataAnalysis->SetExtractDataParam(paramExtractData);
-        dataAnalysis->ExtractFeatures();
+    ParamExtractData param = paramExtractData;
+    startTask([param](DataAnalysis &dataAnalysis) {
+        dataAnalysis.SetExtractDataParam(param);
+        dataAnalysis.ExtractFeatures();
     });
 }
 
@@ -245,9 +240,15 @@ void FormDataAnalysis::on_spinBox_DiscSampCycle_valueChanged(int arg1)
 
 void FormDataAnalysis::on_pushButton_WriteConfig_clicked()
 {
-    dataAnalysis->SetWriteConfigParam(paramWriteConfig);
-    dataAnalysis->SetWriteFilterParam(paramWriteFilter);
-    dataAnalysis->WriteConfigFile();
+    ParamExtractData param = paramExtractData;
+    ParamWriteConfig config = paramWriteConfig;
+    ParamWriteFilter filter = paramWriteFilter;
+    startTask([param, config, filter](DataAnalysis &dataAnalysis) {
+        dataAnalysis.SetExtractDataParam(param);
+        dataAnalysis.SetWriteConfigParam(config);
+        dataAnalysis.SetWriteFilterParam(filter);
+        dataAnalysis.WriteConfigFile();
+    });
 }
 
 void FormDataAnalysis::on_lineEdit_SampPeriod_textChanged(const QString &arg1)
@@ -324,6 +325,11 @@ void FormDataAnalysis::on_lineEdit_AdjBaseline_textChanged(const QString &arg1)
 
 void FormDataAnalysis::on_pushButton_WriteFilter_clicked()
 {
-    dataAnalysis->SetWriteFilterParam(paramWriteFilter);
-    dataAnalysis->WriteFilterFile();
+    ParamExtractData param = paramExtractData;
+    ParamWriteFilter filter = paramWriteFilter;
+    startTask([param, filter](DataAnalysis &dataAnalysis) {
+        dataAnalysis.SetExtractDataParam(param);
+        dataAnalysis.SetWriteFilterParam(filter);
+        dataAnalysis.WriteFilterFile();
+    });
 }

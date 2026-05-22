@@ -8,6 +8,7 @@
 #include <TPoint.h>
 #include <TTreeReader.h>
 #include <TTreeReaderValue.h>
+#include <QtEndian>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -15,19 +16,13 @@
 #include <string>
 #include <vector>
 
-DataAnalysis::DataAnalysis() : iProgress(0), sMessage(""), sMessageTemp("")
+DataAnalysis::DataAnalysis() : iProgress(0), sMessage("")
 {
-    tEmitSignal = std::thread(&DataAnalysis::EmitSignal, this);
     // std::cout << "DataAnalysis constructor" << std::endl;
 }
 
 DataAnalysis::~DataAnalysis()
 {
-    abStop = true;
-    if (tEmitSignal.joinable())
-    {
-        tEmitSignal.join(); // 等待线程自然退出
-    }
     if (tFile != nullptr)
     {
         tFile->Close();
@@ -35,22 +30,15 @@ DataAnalysis::~DataAnalysis()
     }
 }
 
-void DataAnalysis::EmitSignal()
+void DataAnalysis::ReportProgress(int progress, const std::string &message)
 {
-    while (!abStop)
-    {
-        if (sMessage != sMessageTemp)
-        {
-            sMessageTemp = sMessage;
-            emit SignalDataAnalysis({iProgress, sMessage.c_str()});
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
-        }
-        if (iProgress != 0)
-        {
-            emit SignalDataAnalysis({iProgress, ""});
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
-        }
-    }
+    iProgress = progress;
+    sMessage = message;
+    if (iProgress == iLastReportedProgress && sMessage == sLastReportedMessage)
+        return;
+    iLastReportedProgress = iProgress;
+    sLastReportedMessage = sMessage;
+    emit SignalDataAnalysis({iProgress, QString::fromStdString(sMessage)});
 }
 
 void DataAnalysis::SetExtractDataParam(const ParamExtractData &param)
@@ -244,15 +232,15 @@ void DataAnalysis::Dat2Root()
         u16Header = 0;
         if (!CopyData(u16Header, u8BwHEADER))
             break;
-        u16Header = ntohs(u16Header);
+        u16Header = qFromBigEndian(u16Header);
         // std::cout << "Header: " << u16Header << std::endl;
         if (u16Header != u16HEADER)
         {
             // EmitSignal("Header not found.\n");
             // emit SignalDataAnalysis({static_cast<int>(static_cast<double>(u64DataBufferIndex)/ssDataFileSize*100),
             // "Header not found.\n"});
-            sMessage = "Header not found.\n";
-            iProgress = static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100);
+            ReportProgress(static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100),
+                           "Header not found.\n");
             u64BitErrorNumber++;
             // std::cout << "Header not found." << std::endl;
             continue;
@@ -261,7 +249,7 @@ void DataAnalysis::Dat2Root()
         u16PacketSize = 0;
         if (!CopyData(u16PacketSize, u8BwPACKETSIZE))
             break;
-        u16PacketSize = ntohs(u16PacketSize);
+        u16PacketSize = qFromBigEndian(u16PacketSize);
         // std::cout << "PacketSize: " << u16PacketSize << std::endl;
 
         uint16_t u16NextHeader = 0;
@@ -269,15 +257,15 @@ void DataAnalysis::Dat2Root()
             break;
         std::memcpy(&u16NextHeader, &vu8DataBuffer[u64DataBufferIndex + u16PacketSize - u8BwHEADER - u8BwPACKETSIZE],
                     u8BwHEADER);
-        u16NextHeader = ntohs(u16NextHeader);
+        u16NextHeader = qFromBigEndian(u16NextHeader);
         // std::cout << "NextHeader: " << u16NextHeader << std::endl;
         if (u16NextHeader != u16HEADER)
         {
             // EmitSignal("Next header not found.\n");
             // emit SignalDataAnalysis({static_cast<int>(static_cast<double>(u64DataBufferIndex)/ssDataFileSize*100),
             // "Next header not found.\n"});
-            sMessage = "Next header not found.\n";
-            iProgress = static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100);
+            ReportProgress(static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100),
+                           "Next header not found.\n");
             // std::cout << "Next header not found." << std::endl;
             continue;
         }
@@ -285,7 +273,6 @@ void DataAnalysis::Dat2Root()
         u8Type = 0;
         if (!CopyData(u8Type, u8BwTYPE))
             break;
-        // u8Type = ntohs(u8Type);
         // std::cout << "Type: " << u8Type << std::endl;
 
         // Reserved one byte for future use
@@ -294,7 +281,7 @@ void DataAnalysis::Dat2Root()
         u32EventID = 0;
         if (!CopyData(u32EventID, u8BwEVENTID))
             break;
-        u32EventID = ntohl(u32EventID);
+        u32EventID = qFromBigEndian(u32EventID);
         // std::cout << "EventID: " << u32EventID << std::endl;
         if (u32EventID != u32EventIDReserved)
         {
@@ -306,8 +293,8 @@ void DataAnalysis::Dat2Root()
                 // emit
                 // SignalDataAnalysis({static_cast<int>(static_cast<double>(u64DataBufferIndex)/ssDataFileSize*100),
                 // "Event " + QString::number(u32EventIndex) + " trigger channel number error.\n"});
-                iProgress = static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100);
-                sMessage = "Event " + std::to_string(u32EventIndex) + " trigger channel number error.\n";
+                ReportProgress(static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100),
+                               "Event " + std::to_string(u32EventIndex) + " trigger channel number error.\n");
                 u64BitErrorNumber++;
                 u64PacketIncompleteNumber++;
             }
@@ -324,15 +311,11 @@ void DataAnalysis::Dat2Root()
         u8TriggerChannelNumber = 0;
         if (!CopyData(u8TriggerChannelNumber, u8BwTRIGCHANUM))
             break;
-        // u8TriggerChannelNumber = ntohs(u8TriggerChannelNumber);
         // std::cout << "TriggerChannelNumber: " << static_cast<int>(u8TriggerChannelNumber) << std::endl;
 
         u8ChannelIndex = 0;
         if (!CopyData(u8ChannelIndex, u8BwCHAINDEX))
             break;
-        if (u8BwCHAINDEX != 1)
-            u8ChannelIndex = ntohs(u8ChannelIndex);
-
         if (u8Type == u8WVTYPE)
         {
             Welford welford = Welford();
@@ -341,15 +324,15 @@ void DataAnalysis::Dat2Root()
                 u16ADCdata = 0;
                 if (!CopyData(u16ADCdata, u8BwADC))
                     break;
-                u16ADCdata = ntohs(u16ADCdata);
+                u16ADCdata = qFromBigEndian(u16ADCdata);
                 if ((u16ADCdata & u16HIGH4BITS) != u16ADCIDENTIFIER) // Check the first 4 bits
                 {
                     // EmitSignal("ADC data error.\n");
                     // emit
                     // SignalDataAnalysis({static_cast<int>(static_cast<double>(u64DataBufferIndex)/ssDataFileSize*100),
                     // "ADC data error.\n"});
-                    iProgress = static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100);
-                    sMessage = "ADC data error.\n";
+                    ReportProgress(static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100),
+                                   "ADC data error.\n");
                     u64BitErrorNumber++;
                     continue;
                 }
@@ -389,22 +372,22 @@ void DataAnalysis::Dat2Root()
             u32CRC = 0;
             if (!CopyData(u32CRC, u8BwCRC))
                 break;
-            u32CRC = ntohl(u32CRC);
+            u32CRC = qFromBigEndian(u32CRC);
         }
         else if (u8Type == u8TQTYPE)
         {
             u16PeakOfSignal = 0;
             if (!CopyData(u16PeakOfSignal, u8BwAMPLITUDE))
                 break;
-            u16PeakOfSignal = ntohs(u16PeakOfSignal);
+            u16PeakOfSignal = qFromBigEndian(u16PeakOfSignal);
             if ((u16PeakOfSignal & u16HIGH4BITS) != u16ADCIDENTIFIER) // Check the first 4 bits
             {
                 // EmitSignal("Amplitude data error.\n");
                 // emit
                 // SignalDataAnalysis({static_cast<int>(static_cast<double>(u64DataBufferIndex)/ssDataFileSize*100),
                 // "Amplitude data error.\n"});
-                iProgress = static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100);
-                sMessage = "Amplitude data error.\n";
+                ReportProgress(static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100),
+                               "Amplitude data error.\n");
                 u64BitErrorNumber++;
                 continue;
             }
@@ -413,15 +396,15 @@ void DataAnalysis::Dat2Root()
             u16IndexOfHalfMax = 0;
             if (!CopyData(u16IndexOfHalfMax, u8BwHALFTIME))
                 break;
-            u16IndexOfHalfMax = ntohs(u16IndexOfHalfMax);
+            u16IndexOfHalfMax = qFromBigEndian(u16IndexOfHalfMax);
             if ((u16IndexOfHalfMax & u16HIGH4BITS) != u16ADCIDENTIFIER) // Check the first 4 bits
             {
                 // EmitSignal("Half time data error.\n");
                 // emit
                 // SignalDataAnalysis({static_cast<int>(static_cast<double>(u64DataBufferIndex)/ssDataFileSize*100),
                 // "Half time data error.\n"});
-                iProgress = static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100);
-                sMessage = "Half time data error.\n";
+                ReportProgress(static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100),
+                               "Half time data error.\n");
                 u64BitErrorNumber++;
                 continue;
             }
@@ -430,15 +413,15 @@ void DataAnalysis::Dat2Root()
             u16IndexOfPeak = 0;
             if (!CopyData(u16IndexOfPeak, u8BwPEAKTIME))
                 break;
-            u16IndexOfPeak = ntohs(u16IndexOfPeak);
+            u16IndexOfPeak = qFromBigEndian(u16IndexOfPeak);
             if ((u16IndexOfPeak & u16HIGH4BITS) != u16ADCIDENTIFIER) // Check the first 4 bits
             {
                 // EmitSignal("Peak time data error.\n");
                 // emit
                 // SignalDataAnalysis({static_cast<int>(static_cast<double>(u64DataBufferIndex)/ssDataFileSize*100),
                 // "Peak time data error.\n"});
-                iProgress = static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100);
-                sMessage = "Peak time data error.\n";
+                ReportProgress(static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100),
+                               "Peak time data error.\n");
                 u64BitErrorNumber++;
                 continue;
             }
@@ -448,20 +431,20 @@ void DataAnalysis::Dat2Root()
             u32CRC = 0;
             if (!CopyData(u32CRC, u8BwCRC))
                 break;
-            u32CRC = ntohl(u32CRC);
+            u32CRC = qFromBigEndian(u32CRC);
         }
 
         u16Footer = 0;
         if (!CopyData(u16Footer, u8BwFOOTER))
             break;
-        u16Footer = ntohs(u16Footer);
+        u16Footer = qFromBigEndian(u16Footer);
         if (u16Footer != u16FOOTER)
         {
             // EmitSignal("Footer not found.\n");
             // emit SignalDataAnalysis({static_cast<int>(static_cast<double>(u64DataBufferIndex)/ssDataFileSize*100),
             // "Footer not found.\n"});
-            iProgress = static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100);
-            sMessage = "Footer not found.\n";
+            ReportProgress(static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100),
+                           "Footer not found.\n");
             u64BitErrorNumber++;
             continue;
         }
@@ -472,9 +455,9 @@ void DataAnalysis::Dat2Root()
         // EmitSignal("Event " + QString::number(u64NOfEvent) + " saved.\n");
         // dProgress = static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100;
         // emit SignalDataAnalysis({static_cast<double>(u64DataBufferIndex)/ssDataFileSize*100, ""});
-        iProgress = static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100);
+        ReportProgress(static_cast<int>(static_cast<double>(u64DataBufferIndex) / ssDataFileSize * 100));
     }
-    iProgress = 100;
+    ReportProgress(100);
     emit SignalDataAnalysis({100, "Packet" + QString::number(u64NOfPacket) + " read.\n"});
     emit SignalDataAnalysis({100, "Event" + QString::number(u64NOfEvent) + " saved.\n"});
     emit SignalDataAnalysis({100, "Bit error number: " + QString::number(u64BitErrorNumber) +
@@ -495,8 +478,7 @@ void DataAnalysis::ExtractFeatures()
     {
         // EmitSignal("Root file not found.\n");
         // emit SignalDataAnalysis({0, "Root file not found.\n"});
-        iProgress = 0;
-        sMessage = "Root file not found.\n";
+        ReportProgress(0, "Root file not found.\n");
         return;
     }
 
@@ -533,8 +515,7 @@ void DataAnalysis::ExtractFeatures()
     {
         // EmitSignal("Feature file open failed.\n");
         // emit SignalDataAnalysis({0, "Feature file open failed.\n"});
-        iProgress = 0;
-        sMessage = "Feature file open failed.\n";
+        ReportProgress(0, "Feature file open failed.\n");
         return;
     }
 
@@ -626,7 +607,7 @@ void DataAnalysis::ExtractFeatures()
     for (Long64_t i = 0; i < lNEntries; i++)
     {
         tTree->GetEntry(i);
-        iProgress = static_cast<int>(static_cast<double>(i) * 100 / lNEntries);
+        ReportProgress(static_cast<int>(static_cast<double>(i) * 100 / lNEntries));
         if (iCurrentEvent != u32EventIndex)
         {
             // Fill the tree
@@ -893,11 +874,11 @@ void DataAnalysis::ExtractFeatures()
         {
             // emit SignalDataAnalysis({static_cast<int>(static_cast<double>(i) * 100 / lNEntries), "Channel index
             // error.\n"}); iProgress = static_cast<int>(static_cast<double>(i) * 100 / lNEntries);
-            sMessage = "Channel index error.\n";
+            ReportProgress(iProgress, "Channel index error.\n");
             continue;
         }
     }
-    iProgress = 100;
+    ReportProgress(100);
     emit SignalDataAnalysis({100, "Total " + QString::number(iNEventCut2) + " events.\n"});
     tStat->Fill();
     tStat->Write();
@@ -922,8 +903,7 @@ void DataAnalysis::AntiCoincidence()
     {
         // EmitSignal("Root file not found.\n");
         // emit SignalDataAnalysis({0, "Root file not found.\n"});
-        iProgress = 0;
-        sMessage = "Root file not found.\n";
+        ReportProgress(0, "Root file not found.\n");
         return;
     }
     std::string sRawFileName = sDataFileNam + "_raw.root";
@@ -936,8 +916,7 @@ void DataAnalysis::AntiCoincidence()
     {
         // EmitSignal("Rename root file failed.\n");
         // emit SignalDataAnalysis({0, "Rename root file failed.\n"});
-        iProgress = 0;
-        sMessage = "Rename root file failed.\n";
+        ReportProgress(0, "Rename root file failed.\n");
         return;
     }
     emit SignalDataAnalysis({100, "File renamed sucessfully from " + QString::fromStdString(sRootFileName) + " to " +
@@ -1004,10 +983,9 @@ void DataAnalysis::AntiCoincidence()
         {
             tAntiTree->Fill();
         }
-        iProgress = static_cast<int>(static_cast<double>(i) * 100 / lNEntries);
+        ReportProgress(static_cast<int>(static_cast<double>(i) * 100 / lNEntries));
     }
-    iProgress = 100;
-    sMessage = "Reject " + std::to_string(su32AntiEventIndex.size()) + " anti events.";
+    ReportProgress(100, "Reject " + std::to_string(su32AntiEventIndex.size()) + " anti events.");
     // emit SignalDataAnalysis({100, "Reject " + QString::number(su32AntiEventIndex.size()) + " anti events."});
 
     tAntiTree->Write();
@@ -1018,6 +996,12 @@ void DataAnalysis::AntiCoincidence()
 
 void DataAnalysis::WriteConfigFile()
 {
+    if (sDataFileNam.empty())
+    {
+        emit SignalDataAnalysis({0, "Writing config file failed: no data file selected.\n"});
+        return;
+    }
+
     std::string sConfigFolder = sDataFileNam + "_" + std::to_string(iRiseStep) + "_" + std::to_string(iCompThres) +
                                 "_" + std::to_string(iTrigChanNum) + "_" + std::to_string(iTrigDelay) + "_" +
                                 ((bIsTimeCharge) ? "TQ" : "WV");
@@ -1030,7 +1014,20 @@ void DataAnalysis::WriteConfigFile()
         std::filesystem::remove_all((std::filesystem::path)sConfigFolder);
         std::filesystem::create_directory((std::filesystem::path)sConfigFolder);
     }
-    ExtractBaseline();
+
+    if (tTree == nullptr && std::filesystem::exists((std::filesystem::path)sRootFileName))
+    {
+        ReadRootFile(sRootFileName);
+    }
+    if (tTree != nullptr)
+    {
+        ExtractBaseline();
+    }
+    else if (iCompThres != 0)
+    {
+        emit SignalDataAnalysis(
+            {0, "Baseline ROOT data unavailable; skipping comparator threshold config files.\n"});
+    }
 #define NOCHAR 9
     char cConfigContent[NOCHAR] = {};
     std::string sConfigFileName = "";
@@ -1122,7 +1119,7 @@ void DataAnalysis::WriteConfigFile()
     }
 
     // int iCompThres = 0;
-    if (iCompThres != 0)
+    if (iCompThres != 0 && !umBaseOfChannel.empty())
     {
         for (auto &[u16ChannelIndex, adMeanSigma] : umBaseOfChannel)
         {

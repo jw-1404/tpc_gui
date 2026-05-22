@@ -1,6 +1,7 @@
 #pragma once
 
 #include "TGraph.h"
+#include <QMetaType>
 #include <QObject>
 #include <atomic>
 #include <condition_variable>
@@ -37,6 +38,8 @@ struct HitPoint
     void Reset();
     void Determine(const HitPoint &hitPoint);
 };
+
+Q_DECLARE_METATYPE(HitPoint)
 
 struct Packet
 {
@@ -107,6 +110,7 @@ class MapExtract : public QObject
     std::mutex mutex;
     std::condition_variable cvReady, cvValid;
     std::thread tProducer, tConsumer;
+    bool bBufferInUse = false;
 
     std::atomic<bool> abStopReading = false;
     std::atomic<bool> bFinished = false;

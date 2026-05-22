@@ -10,16 +10,7 @@
 #include <numeric>
 #include <string>
 
-#if defined(_WIN32) || defined(_WIN64)
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#pragma comment(lib, "Ws2_32.lib")
-#else
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#endif
+#include <QtEndian>
 
 MapExtract::MapExtract(QObject *parent) : QObject(parent)
 {
@@ -80,7 +71,7 @@ void MapExtract::Producer()
     while (!abStopReading)
     {
         std::unique_lock<std::mutex> lock(mutex);
-        cvReady.wait(lock, [this] { return vu8Buffer.empty() || bFinished; });
+        cvReady.wait(lock, [this] { return (vu8Buffer.empty() && !bBufferInUse) || bFinished; });
 
         ifs.clear();
         ifs.seekg(0, std::ios::end);
@@ -124,14 +115,21 @@ void MapExtract::Consumer()
 {
     while (true)
     {
+        std::vector<uint8_t> buffer;
         std::unique_lock<std::mutex> lock(mutex);
         cvValid.wait(lock, [this] { return !vu8Buffer.empty() || bFinished; });
 
         if (!vu8Buffer.empty())
         {
-            size_t processed = ProcessBlock(vu8Buffer);
+            bBufferInUse = true;
+            buffer.swap(vu8Buffer);
+            lock.unlock();
+
+            size_t processed = ProcessBlock(buffer);
+
+            lock.lock();
             sReadSize += processed;
-            vu8Buffer.clear();
+            bBufferInUse = false;
 
             /*....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo....*/
             /* Signal *
@@ -142,6 +140,7 @@ void MapExtract::Consumer()
 
             lock.unlock();
             cvReady.notify_one();
+            continue;
         }
 
         if (bFinished && vu8Buffer.empty())
@@ -189,7 +188,7 @@ bool MapExtract::ParsePacket(const std::vector<uint8_t> &buffer, size_t &offset,
     if (offset + 20 > buffer.size())
         return false;
 
-    uint16_t header = ntohs(*reinterpret_cast<const uint16_t *>(&buffer[offset]));
+    uint16_t header = qFromBigEndian<uint16_t>(&buffer[offset]);
     if (header != u16HEADER)
     {
         ++offset;
@@ -197,7 +196,7 @@ bool MapExtract::ParsePacket(const std::vector<uint8_t> &buffer, size_t &offset,
     }
     offset += 2;
 
-    uint16_t packetSize = ntohs(*reinterpret_cast<const uint16_t *>(&buffer[offset]));
+    uint16_t packetSize = qFromBigEndian<uint16_t>(&buffer[offset]);
     offset += 2;
 
     if (offset + packetSize - 4 > buffer.size())
@@ -211,7 +210,7 @@ bool MapExtract::ParsePacket(const std::vector<uint8_t> &buffer, size_t &offset,
 
     offset += 1; // reserved
 
-    uint32_t eventID = ntohl(*reinterpret_cast<const uint32_t *>(&buffer[offset]));
+    uint32_t eventID = qFromBigEndian<uint32_t>(&buffer[offset]);
     packet.u32EventID = eventID;
     offset += 4;
 
@@ -238,7 +237,7 @@ bool MapExtract::ParsePacket(const std::vector<uint8_t> &buffer, size_t &offset,
     {
         for (int i = 0; i < ADCPOINTS; ++i)
         {
-            adc[i] = ntohs(*reinterpret_cast<const uint16_t *>(&buffer[offset])) & u16LOW12BITS;
+            adc[i] = qFromBigEndian<uint16_t>(&buffer[offset]) & u16LOW12BITS;
             offset += 2;
         }
 
@@ -273,11 +272,11 @@ bool MapExtract::ParsePacket(const std::vector<uint8_t> &buffer, size_t &offset,
     }
     else if (type == u8TQTYPE)
     {
-        uint16_t amplitude = ntohs(*reinterpret_cast<const uint16_t *>(&buffer[offset])) & u16LOW12BITS;
+        uint16_t amplitude = qFromBigEndian<uint16_t>(&buffer[offset]) & u16LOW12BITS;
         offset += 2;
-        uint16_t halfTime = ntohs(*reinterpret_cast<const uint16_t *>(&buffer[offset])) & u16LOW12BITS;
+        uint16_t halfTime = qFromBigEndian<uint16_t>(&buffer[offset]) & u16LOW12BITS;
         offset += 2;
-        uint16_t peakTime = ntohs(*reinterpret_cast<const uint16_t *>(&buffer[offset])) & u16LOW12BITS;
+        uint16_t peakTime = qFromBigEndian<uint16_t>(&buffer[offset]) & u16LOW12BITS;
         offset += 2;
         PacketHit.Energy = amplitude;
         if (umChannelMaps[chIdx][0] == 'X')
@@ -302,7 +301,7 @@ bool MapExtract::ParsePacket(const std::vector<uint8_t> &buffer, size_t &offset,
     EventHit.Determine(PacketHit);
 
     offset += 4; // skip CRC
-    uint16_t footer = ntohs(*reinterpret_cast<const uint16_t *>(&buffer[offset]));
+    uint16_t footer = qFromBigEndian<uint16_t>(&buffer[offset]);
     offset += 2;
     if (footer != u16FOOTER)
         return true; // 忽略无效 footer

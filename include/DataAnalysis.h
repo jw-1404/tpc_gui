@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
@@ -7,22 +8,13 @@
 #include <unordered_map>
 #include <vector>
 // #include "Config.h"
+#include <QMetaType>
 #include "qobject.h"
 
 #include "TFile.h"
 #include "TPoint.h"
 #include "TTree.h"
 
-#if defined(_WIN32) || defined(_WIN64)
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#pragma comment(lib, "Ws2_32.lib")
-#else
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#endif
 
 enum TPCType
 {
@@ -36,6 +28,8 @@ struct DataAnalysisSignal
     int iProgress;
     QString sMessage;
 };
+
+Q_DECLARE_METATYPE(DataAnalysisSignal)
 
 struct ParamExtractData
 {
@@ -104,6 +98,7 @@ class DataAnalysis : public QObject
     void CalIIRFilterCRParameter(double parameters[3], double Ts, double Magnification, double R, double C);
     void CalIIRFilterRCParameter(double parameters[3], double Ts, double Magnification, double R, double C);
     void CalIIRFilterParameter();
+    void ReportProgress(int progress, const std::string &message = "");
 
     void Decimal2binary(double decimal, int precision, int &binary);
     void Decimal2binary(double decimal, int intPrecision, int decPrecision, int &binary);
@@ -150,10 +145,8 @@ class DataAnalysis : public QObject
 
     int iProgress;
     std::string sMessage;
-    std::string sMessageTemp;
-    std::thread tEmitSignal;
-    std::atomic<bool> abStop;
-    void EmitSignal();
+    int iLastReportedProgress = -1;
+    std::string sLastReportedMessage;
 
     std::ifstream ifsDataFile = {};
     std::streamsize ssDataFileSize = 0;

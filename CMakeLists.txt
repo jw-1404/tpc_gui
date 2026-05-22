@@ -9,7 +9,7 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Widgets WebEngineCore WebEngineWidgets Svg)
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets Network WebEngineCore WebEngineWidgets Svg)
 
 find_package(ROOT REQUIRED)
 
@@ -17,15 +17,11 @@ if(NOT ROOT_qt6web_FOUND)
     message(FATAL_ERROR "ROOT must be built with Qt6 web support.")
 endif()
 
-# include(${ROOT_USE_FILE})
-include_directories(${ROOT_INCLUDE_DIRS})
-
 file(GLOB PROJECT_SOURCES
     main.cpp
     ${PROJECT_SOURCE_DIR}/src/*.cpp
     ${PROJECT_SOURCE_DIR}/include/*.h
     ${PROJECT_SOURCE_DIR}/ui/*.ui
-    ${PROJECT_SOURCE_DIR}/res/*.rc
     ${PROJECT_SOURCE_DIR}/res/*.qrc
     )
 
@@ -37,6 +33,7 @@ qt_add_executable(AlphaBetaTPC
 target_link_libraries(AlphaBetaTPC PRIVATE
     Qt6::Core
     Qt6::Widgets
+    Qt6::Network
     Qt6::WebEngineCore
     Qt6::WebEngineWidgets
     Qt6::Svg
@@ -55,7 +52,12 @@ target_link_libraries(AlphaBetaTPC PRIVATE
 target_include_directories(AlphaBetaTPC PRIVATE
     ${PROJECT_SOURCE_DIR}/ui
     ${PROJECT_SOURCE_DIR}/include
+    ${ROOT_INCLUDE_DIRS}
 )
+
+if(WIN32)
+    target_sources(AlphaBetaTPC PRIVATE ${PROJECT_SOURCE_DIR}/res/icon.rc)
+endif()
 
 if(WIN32)
     target_compile_definitions(AlphaBetaTPC PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)

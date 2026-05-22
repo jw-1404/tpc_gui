@@ -5,12 +5,17 @@
 #include "TH2.h"
 #include "TRoot.h"
 #include "TStyle.h"
+#include "TDirectory.h"
+#include <QMetaObject>
+#include <QMetaType>
+#include <chrono>
 #include <cstdint>
 #include <qfiledialog.h>
-#include <synchapi.h>
+#include <thread>
 
 FormCfgDPU::FormCfgDPU(QWidget *parent) : QWidget(parent), ui(new Ui::FormCfgDPU)
 {
+    qRegisterMetaType<HitPoint>("HitPoint");
     ui->setupUi(this);
     settings = new QSettings("settings.ini", QSettings::IniFormat);
     sDataFolder = settings->value("DataFolder", sDataFolder.c_str()).toString().toStdString();
@@ -78,28 +83,177 @@ FormCfgDPU::FormCfgDPU(QWidget *parent) : QWidget(parent), ui(new Ui::FormCfgDPU
 
 FormCfgDPU::~FormCfgDPU()
 {
-    if (client)
-        client->close();
-    // if (client != nullptr)
-    // {
-    // delete client;
-    // client = nullptr;
-    // }
-    if (tBL != nullptr)
+    if (dpuWorker != nullptr)
     {
-        if (tBL->joinable())
-            tBL->join();
-        delete tBL;
-        tBL = nullptr;
+        dpuWorker->requestStop();
     }
-    if (tSG != nullptr)
+    if (dpuThread != nullptr)
     {
-        if (tSG->joinable())
-            tSG->join();
-        delete tSG;
-        tSG = nullptr;
+        dpuThread->quit();
+        dpuThread->wait();
     }
     delete ui;
+}
+
+bool FormCfgDPU::startWorker()
+{
+    if (dpuThread != nullptr)
+    {
+        appendLog(QStringLiteral("DPU task is already running."));
+        return false;
+    }
+
+    dpuThread = new QThread(this);
+    dpuWorker = new DpuAcquisitionWorker();
+    dpuWorker->moveToThread(dpuThread);
+
+    QObject::connect(dpuWorker, &DpuAcquisitionWorker::logMessage, this, &FormCfgDPU::appendLog);
+    QObject::connect(dpuWorker, &DpuAcquisitionWorker::networkProgress, ui->progressBar, &QProgressBar::setValue);
+    QObject::connect(dpuWorker, &DpuAcquisitionWorker::extractProgress, ui->progressBar_E, &QProgressBar::setValue);
+    QObject::connect(dpuWorker, &DpuAcquisitionWorker::hitReady, this, &FormCfgDPU::updateHit);
+    QObject::connect(dpuWorker, &DpuAcquisitionWorker::signalIteration, this,
+                     [this](int index) { ui->lcdNumber->display(index); });
+    QObject::connect(dpuWorker, &DpuAcquisitionWorker::saveCanvasRequested, this, &FormCfgDPU::saveCanvas);
+    QObject::connect(dpuWorker, &DpuAcquisitionWorker::finished, dpuThread, &QThread::quit);
+    QObject::connect(dpuThread, &QThread::finished, dpuWorker, &QObject::deleteLater);
+    QObject::connect(dpuThread, &QThread::finished, this, &FormCfgDPU::finishWorker);
+    QObject::connect(dpuThread, &QThread::finished, dpuThread, &QObject::deleteLater);
+
+    dpuThread->start();
+    return true;
+}
+
+void FormCfgDPU::finishWorker()
+{
+    dpuWorker = nullptr;
+    dpuThread = nullptr;
+}
+
+void FormCfgDPU::appendLog(const QString &message)
+{
+    if (!message.isEmpty())
+    {
+        ui->textBrowser_Log->append(message);
+    }
+}
+
+void FormCfgDPU::resetSignalCanvas()
+{
+    static int histogramInstance = 0;
+
+    iAntiCount = 0;
+    iMax = 0;
+    h1 = nullptr;
+    h2 = nullptr;
+    if (!ui->groupBox)
+        return;
+
+    QLayoutItem *item;
+    while ((item = ui->groupBox->layout()->takeAt(0)) != nullptr)
+    {
+        if (item->widget())
+        {
+            if (item->widget() == tCanvasMaps)
+            {
+                tCanvasMaps = nullptr;
+            }
+            item->widget()->deleteLater();
+        }
+        delete item;
+    }
+
+    tCanvasMaps = new TCanvasWidget(this);
+    ui->groupBox->setMinimumSize(400, 400);
+    ui->groupBox->setTitle("Map");
+    ui->groupBox->layout()->addWidget(tCanvasMaps);
+    tCanvasMaps->GetCanvas()->Divide(2, 1);
+    tCanvasMaps->GetCanvas()->cd();
+    tCanvasMaps->GetCanvas()->SetBorderMode(0);
+    tCanvasMaps->GetCanvas()->SetFillColor(0);
+    tCanvasMaps->GetCanvas()->SetGrid();
+
+    const std::string h2Name = "h2_hitmap_" + std::to_string(histogramInstance);
+    const std::string h1Name = "h1_spectrum_" + std::to_string(histogramInstance);
+    histogramInstance++;
+
+    h2 = new TH2I(h2Name.c_str(), "; X Channel; Y Channel", 60, 0, 60, 60, 0, 60);
+    h2->SetDirectory(nullptr);
+    h2->SetStats(0);
+    h2->GetXaxis()->CenterTitle();
+    h2->GetYaxis()->CenterTitle();
+
+    h1 = new TH1I(h1Name.c_str(), "; Energy (ADC code); Count", 1024, 0, 128 * 4096);
+    h1->SetDirectory(nullptr);
+    h1->SetStats(0);
+    h1->GetXaxis()->CenterTitle();
+    h1->GetYaxis()->CenterTitle();
+
+    gStyle->SetPalette(kRainBow);
+    gStyle->SetTitleAlign(23);
+    gStyle->SetTitleX(0.5);
+    gStyle->SetTitleY(0.97);
+    gROOT->SetBatch(kTRUE);
+    tCanvasMaps->GetCanvas()->SetRealAspectRatio();
+    tCanvasMaps->GetCanvas()->cd(1);
+    h2->Draw("COLZ");
+    tCanvasMaps->GetCanvas()->Update();
+    tCanvasMaps->GetCanvas()->Modified();
+    tCanvasMaps->GetCanvas()->cd(2);
+    h1->Draw();
+    tCanvasMaps->GetCanvas()->Update();
+    tCanvasMaps->GetCanvas()->Modified();
+}
+
+void FormCfgDPU::updateHit(const HitPoint &hitPoint)
+{
+    if (h1 == nullptr || h2 == nullptr || tCanvasMaps == nullptr)
+        return;
+
+    if (hitPoint.XTime != 0 && hitPoint.YTime != 0)
+    {
+        if (hitPoint.Anticoincidence)
+        {
+            iAntiCount += 1;
+        }
+        h2->Fill(hitPoint.XPos, hitPoint.YPos);
+        h2->SetTitle((std::to_string(static_cast<int>(h2->GetEntries())) + " Events (" +
+                      std::to_string(iAntiCount) + " Anticoincidence)")
+                         .c_str());
+    }
+
+    h1->Fill(hitPoint.Energy);
+    h1->SetTitle((std::to_string(static_cast<int>(h1->GetEntries())) + " Events Spectrum").c_str());
+    if (hitPoint.Energy > iMax)
+    {
+        iMax = hitPoint.Energy;
+    }
+    h1->GetXaxis()->SetRangeUser(0, iMax);
+    tCanvasMaps->GetCanvas()->cd(1);
+    h2->Draw("COLZ");
+    tCanvasMaps->GetCanvas()->Modified();
+    tCanvasMaps->GetCanvas()->Update();
+    tCanvasMaps->GetCanvas()->cd(2);
+    h1->Draw();
+    tCanvasMaps->GetCanvas()->Modified();
+    tCanvasMaps->GetCanvas()->Update();
+}
+
+void FormCfgDPU::saveCanvas(const QString &datFileName)
+{
+    if (tCanvasMaps == nullptr || tCanvasMaps->GetCanvas() == nullptr || !datFileName.endsWith(".dat"))
+        return;
+
+    std::string baseName = datFileName.toStdString();
+    baseName = baseName.substr(0, baseName.rfind(".dat"));
+    tCanvasMaps->GetCanvas()->SaveAs((baseName + "_MapSpec.png").c_str());
+
+    TFile fout((baseName + "_MapSpec.root").c_str(), "RECREATE");
+    tCanvasMaps->GetCanvas()->Write();
+    if (h1 != nullptr)
+        h1->Write();
+    if (h2 != nullptr)
+        h2->Write();
+    fout.Close();
 }
 
 void FormCfgDPU::on_lineEdit_BLSaveTo_textChanged(const QString &arg1)
@@ -145,64 +299,17 @@ void FormCfgDPU::on_spinBox_BLRTime_valueChanged(const int &arg1)
 
 void FormCfgDPU::on_pushButton_BLStart_clicked()
 {
-    if (tBL != nullptr)
-    {
-        if (tBL->joinable())
-            tBL->join();
-        delete tBL;
-        tBL = nullptr;
-    }
-    tBL = new std::thread([&]() {
-        if (client != nullptr)
-        {
-            delete client;
-            client = nullptr;
-        }
-        client = new Client();
-        QObject::connect(client, &Client::signalClient, this, [&](ClientSignal signal) {
-            QMetaObject::invokeMethod(
-                this,
-                [=]() {
-                    if (signal.sMessage != "")
-                    {
-                        ui->textBrowser_Log->append(signal.sMessage);
-                    }
-                    if (signal.iProgress != -1)
-                    {
-                        ui->progressBar->setValue(signal.iProgress);
-                    }
-                },
-                Qt::QueuedConnection);
-        });
-        int port = 4660;
-        std::string ip = "192.168.10.16";
-        client->SetParameters({port, ip});
-        client->createSocket();
-        int iConnected = client->connectServer();
-        if (iConnected == 1)
-        {
-            return;
-        }
-        client->sendFileAsync((sCMDFolder + "1_reset.dat").c_str()).join();
-        Sleep(10000);
-        client->createSocket();
-        client->connectServer();
-        client->sendFileAsync((sCMDFolder + "2_self_trig.dat").c_str()).join();
-        Sleep(500);
-        client->sendFile((sCMDFolder + "3_DDR_rst.dat").c_str());
-        Sleep(5000);
-        if (sBLFilterFile != "")
-        {
-            client->sendFileAsync(sBLFilterFile.c_str()).join();
-            ui->textBrowser_Log->append("Filter file sent.");
-        }
-        uint64_t u64BLFileSizeInBytes = u16BLFileSize * 1024 * 1024;
-        std::thread tRecvFile = client->receiveFileAsync(sBLSaveFileName.c_str(), u64BLFileSizeInBytes, u16BLRecvTime);
-        client->sendFileAsync((sCMDFolder + "4_trig_en.dat").c_str()).join();
-        tRecvFile.join();
-        client->sendFileAsync((sCMDFolder + "5_trig_dis.dat").c_str()).join();
-    });
-    // tBL->detach();
+    if (!startWorker())
+        return;
+
+    BaselineRunConfig config;
+    config.cmdFolder = sCMDFolder;
+    config.filterFile = sBLFilterFile;
+    config.saveFileName = sBLSaveFileName;
+    config.fileSizeBytes = static_cast<uint64_t>(u16BLFileSize) * 1024 * 1024;
+    config.receiveTimeMinutes = u16BLRecvTime;
+    QMetaObject::invokeMethod(dpuWorker, [worker = dpuWorker, config]() { worker->runBaseline(config); },
+                              Qt::QueuedConnection);
 }
 
 void FormCfgDPU::on_lineEdit_SGSaveTo_textChanged(const QString &arg1)
@@ -262,212 +369,17 @@ void FormCfgDPU::on_spinBox_SGRTime_valueChanged(const int &arg1)
 
 void FormCfgDPU::on_pushButton_SGStart_clicked()
 {
-    if (tSG != nullptr)
-    {
-        if (tSG->joinable())
-            tSG->join();
-        delete tSG;
-        tSG = nullptr;
-    }
-    if (tCanvasMaps != nullptr)
-    {
-        delete tCanvasMaps;
-        tCanvasMaps = nullptr;
-    }
-    tCanvasMaps = new TCanvasWidget(this);
-    if (ui->groupBox)
-    {
-        // 清空 groupBox 内部内容
-        QLayoutItem *item;
-        while ((item = ui->groupBox->layout()->takeAt(0)) != nullptr)
-        {
-            if (item->widget())
-            {
-                item->widget()->deleteLater();
-            }
-            delete item;
-        }
-        ui->groupBox->setMinimumSize(400, 400);
-        // ui->groupBox->setMaximumSize(400, 400);
-        ui->groupBox->setTitle("Map");
+    if (!startWorker())
+        return;
+    resetSignalCanvas();
 
-        // 创建替代控件
-
-        // 插入到原位置
-        ui->groupBox->layout()->addWidget(tCanvasMaps);
-        tCanvasMaps->GetCanvas()->Divide(2, 1);
-        tCanvasMaps->GetCanvas()->cd();
-        // tCanvasMaps->GetCanvas()->Clear();
-        tCanvasMaps->GetCanvas()->SetBorderMode(0);
-        // tCanvasMaps->GetCanvas()->SetRightMargin(0.15);
-        tCanvasMaps->GetCanvas()->SetFillColor(0);
-        tCanvasMaps->GetCanvas()->SetGrid();
-
-        TH2I *oldH2 = (TH2I *)gROOT->FindObject("h2_hitmap");
-        if (oldH2 != nullptr)
-        {
-            delete oldH2;
-        }
-        h2 = new TH2I("h2_hitmap", "; X Channel; Y Channel", 60, 0, 60, 60, 0, 60);
-        h2->SetStats(0);
-        h2->GetXaxis()->CenterTitle();
-        h2->GetYaxis()->CenterTitle();
-
-        TH1I *oldH1 = (TH1I *)gROOT->FindObject("h1_spectrum");
-        if (oldH1 != nullptr)
-        {
-            delete oldH1;
-        }
-        h1 = new TH1I("h1_spectrum", "; Energy (ADC code); Count", 1024, 0, 128 * 4096);
-        h1->SetStats(0);
-        h1->GetXaxis()->CenterTitle();
-        h1->GetYaxis()->CenterTitle();
-
-        TStyle *myStyle = new TStyle("MyStyle", "Custom Style");
-        myStyle->SetPalette(kRainBow);
-        myStyle->SetTitleAlign(23); // 2 = center horizontally, 3 = align vertically to top
-        myStyle->SetTitleX(0.5);    // X position of the title (0.5 = center)
-        myStyle->SetTitleY(0.97);   // Y position of the title
-        gROOT->SetStyle("MyStyle");
-        gROOT->SetBatch(kTRUE);
-        tCanvasMaps->GetCanvas()->SetRealAspectRatio();
-        tCanvasMaps->GetCanvas()->cd(1);
-        h2->Draw("COLZ");
-        tCanvasMaps->GetCanvas()->Update();
-        tCanvasMaps->GetCanvas()->Modified();
-        tCanvasMaps->GetCanvas()->cd(2);
-        h1->Draw();
-        tCanvasMaps->GetCanvas()->Update();
-        tCanvasMaps->GetCanvas()->Modified();
-    }
-    tSG = new std::thread([&]() {
-        iAntiCount = 0;
-        for (int i = 0; i < u16SGCount; i++)
-        {
-            ui->lcdNumber->display(i);
-            std::string sSGSaveFileSubName =
-                sSGSaveFileName.substr(0, sSGSaveFileName.rfind(".dat")) + "_" + std::to_string(i) + ".dat";
-            if (client != nullptr)
-            {
-                QObject::disconnect(client, nullptr, this, nullptr);
-                // client->close();
-                delete client;
-                client = nullptr;
-            }
-            client = new Client();
-            if (mapExtract != nullptr)
-            {
-                QObject::disconnect(mapExtract, nullptr, this, nullptr);
-                delete mapExtract;
-                mapExtract = nullptr;
-            }
-            mapExtract = new MapExtract();
-
-            QObject::connect(client, &Client::signalClient, this, [&](ClientSignal signal) {
-                QMetaObject::invokeMethod(
-                    this,
-                    [=]() {
-                        if (signal.sMessage != "")
-                        {
-                            ui->textBrowser_Log->append(signal.sMessage);
-                        }
-                        if (signal.iProgress != -1)
-                        {
-                            ui->progressBar->setValue(signal.iProgress);
-                        }
-                    },
-                    Qt::QueuedConnection);
-            });
-            QObject::connect(mapExtract, &MapExtract::SignalMapData, this, [&](HitPoint hitPoint) {
-                QMetaObject::invokeMethod(
-                    this,
-                    [=]() {
-                        if (hitPoint.Fill == 0)
-                        {
-                            ui->progressBar_E->setValue(hitPoint.Progress);
-                            return;
-                        }
-                        if (hitPoint.XTime != 0 && hitPoint.YTime != 0)
-                        {
-                            if (hitPoint.Anticoincidence)
-                            {
-                                iAntiCount += 1;
-                            }
-                            h2->Fill(hitPoint.XPos, hitPoint.YPos);
-                            h2->SetTitle((std::to_string(static_cast<int>(h2->GetEntries())) + " Events (" +
-                                          std::to_string(iAntiCount) + " Anticoincidence)")
-                                             .c_str());
-                        }
-                        // ui->textBrowser_Log->append(QString::fromStdString(hitPoint.sMessage));
-                        h1->Fill(hitPoint.Energy);
-                        h1->SetTitle((std::to_string(static_cast<int>(h1->GetEntries())) + " Events Spectrum").c_str());
-                        if (hitPoint.Energy > iMax)
-                        {
-                            iMax = hitPoint.Energy;
-                        }
-                        h1->GetXaxis()->SetRangeUser(0, iMax);
-                        tCanvasMaps->GetCanvas()->cd(1);
-                        h2->Draw("COLZ");
-                        tCanvasMaps->GetCanvas()->Modified();
-                        tCanvasMaps->GetCanvas()->Update();
-                        tCanvasMaps->GetCanvas()->cd(2);
-                        h1->Draw();
-                        tCanvasMaps->GetCanvas()->Modified();
-                        tCanvasMaps->GetCanvas()->Update();
-                    },
-                    Qt::QueuedConnection);
-            });
-            int port = 4660;
-            std::string ip = "192.168.10.16";
-            client->SetParameters({port, ip});
-            client->createSocket();
-            int iConnected = client->connectServer();
-            if (iConnected == 1)
-            {
-                return;
-            }
-            // client->sendFileAsync((sCMDFolder + "1_reset.dat").c_str()).join();
-            client->sendFileAsync((sCMDFolder + "1_reset.dat").c_str()).join();
-            Sleep(20000);
-            client->createSocket();
-            client->connectServer();
-            client->sendFileAsync((sCMDFolder + "2_hit_trig.dat").c_str()).join();
-            Sleep(500);
-            client->sendFile((sCMDFolder + "3_DDR_rst.dat").c_str());
-            Sleep(5000);
-            if (sSGThresholdFolder != "")
-                client->sendFolder(sSGThresholdFolder.c_str());
-            uint64_t u64SGFileSizeInBytes = u16SGFileSize * 1024 * 1024;
-            std::thread tRecvFile =
-                client->receiveFileAsync(sSGSaveFileSubName.c_str(), u64SGFileSizeInBytes, u16SGRecvTime);
-            // mapExtract->Setup(sSGSaveFileSubName.c_str());
-            std::thread tRead(&MapExtract::Setup, mapExtract, sSGSaveFileSubName);
-            client->sendFileAsync((sCMDFolder + "4_trig_en.dat").c_str()).join();
-            tRecvFile.join();
-            mapExtract->Stop();
-            tRead.join();
-            client->sendFileAsync((sCMDFolder + "5_trig_dis.dat").c_str()).join();
-            if (tCanvasMaps && tCanvasMaps->GetCanvas() && sSGSaveFileSubName.rfind(".dat") != std::string::npos)
-            {
-                std::string sSGSaveFileNamePNG =
-                    sSGSaveFileSubName.substr(0, sSGSaveFileSubName.rfind(".dat")) + "_MapSpec.png";
-                tCanvasMaps->GetCanvas()->SaveAs(sSGSaveFileNamePNG.c_str());
-                // ui->textBrowser_Log->append(QString::fromStdString(sSGSaveFileNamePNG + " saved."));
-                // std::string sSGSaveFileNamePDF =
-                //     sSGSaveFileSubName.substr(0, sSGSaveFileSubName.rfind(".dat")) + "_MapSpec.pdf";
-                // tCanvasMaps->GetCanvas()->Print(sSGSaveFileNamePDF.c_str());
-                // ui->textBrowser_Log->append(QString::fromStdString(sSGSaveFileNamePDF + " saved."));
-                std::string sSGSaveFileNameROOT =
-                    sSGSaveFileSubName.substr(0, sSGSaveFileSubName.rfind(".dat")) + "_MapSpec.root";
-                // tCanvasMaps->GetCanvas()->SaveAs(sSGSaveFileNameROOT.c_str());
-                TFile *fout = new TFile(sSGSaveFileNameROOT.c_str(), "RECREATE");
-                tCanvasMaps->GetCanvas()->Write();
-                h1->Write();
-                h2->Write();
-                fout->Close();
-                // ui->textBrowser_Log->append(QString::fromStdString(sSGSaveFileNameROOT + " saved."));
-            }
-        }
-    });
-    // tSG->detach();
+    SignalRunConfig config;
+    config.cmdFolder = sCMDFolder;
+    config.thresholdFolder = sSGThresholdFolder;
+    config.saveFileName = sSGSaveFileName;
+    config.count = u16SGCount;
+    config.fileSizeBytes = static_cast<uint64_t>(u16SGFileSize) * 1024 * 1024;
+    config.receiveTimeMinutes = u16SGRecvTime;
+    QMetaObject::invokeMethod(dpuWorker, [worker = dpuWorker, config]() { worker->runSignal(config); },
+                              Qt::QueuedConnection);
 }

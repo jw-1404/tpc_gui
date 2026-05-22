@@ -3,7 +3,11 @@
 
 #include <QWidget>
 #include "DataAnalysis.h"
+#include <functional>
+#include <memory>
+#include <mutex>
 #include <qsettings.h>
+#include <thread>
 
 //class DataAnalysis;
 
@@ -23,8 +27,6 @@ private:
     Ui::FormDataAnalysis *ui;
     QSettings *settings = nullptr;
     std::string sDataFolder = "./";
-    DataAnalysis* dataAnalysis = nullptr;
-    //std::thread *tDataAnalysis = nullptr;
     std::unique_ptr<std::thread> tDataAnalysis;
     std::mutex operationMutex;
 
@@ -32,7 +34,7 @@ private:
     ParamWriteConfig paramWriteConfig = {};
     ParamWriteFilter paramWriteFilter = {};
 
-    void startTask(std::function<void()> task);
+    void startTask(std::function<void(DataAnalysis &)> task);
 
 private slots:
     void on_radioButton_Baseline_toggled(bool checked);

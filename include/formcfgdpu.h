@@ -1,11 +1,12 @@
 #ifndef FORMCFGDPU_H
 #define FORMCFGDPU_H
 
-#include "Client.h"
+#include "DpuAcquisitionWorker.h"
 #include "MapExtract.h"
 #include "QBoxLayout"
 #include "TCanvasWidget.h"
 #include "TH2.h"
+#include <QThread>
 #include <QWidget>
 #include <cstdint>
 #include <qsettings.h>
@@ -28,9 +29,8 @@ class FormCfgDPU : public QWidget
     QSettings *settings = nullptr;
     std::string sDataFolder = "";
     char cTimeStr[64];
-    Client *client = nullptr;
-    // DataAnalysis *dataAnalysis = nullptr;
-    MapExtract *mapExtract = nullptr;
+    QThread *dpuThread = nullptr;
+    DpuAcquisitionWorker *dpuWorker = nullptr;
     QVBoxLayout *layoutMaps = nullptr;
     HitPoint mHitPoint;
     TH1I *h1 = nullptr;
@@ -41,8 +41,6 @@ class FormCfgDPU : public QWidget
     std::string sBLSaveFileName = "";
     std::string sSGSaveFileName = "";
     std::string sCMDFolder = "";
-    std::thread *tBL = nullptr;
-    std::thread *tSG = nullptr;
 
     std::string sBLSaveTo = "";
     std::string sBLFilterFile = "";
@@ -55,6 +53,13 @@ class FormCfgDPU : public QWidget
     uint16_t u16SGCount = 1;
     uint16_t u16SGFileSize = 0;
     uint16_t u16SGRecvTime = 0;
+
+    bool startWorker();
+    void finishWorker();
+    void resetSignalCanvas();
+    void appendLog(const QString &message);
+    void updateHit(const HitPoint &hitPoint);
+    void saveCanvas(const QString &datFileName);
 
   private slots:
     void on_lineEdit_BLSaveTo_textChanged(const QString &arg1);

@@ -1,18 +1,9 @@
 #pragma once
 
-#if defined(_WIN32) || defined(_WIN64)
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#pragma comment(lib, "Ws2_32.lib")
-#else
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#endif
+#include <QObject>
 #include <QThread>
 #include <cstdint>
-#include <qobject.h>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -30,30 +21,14 @@ struct ParamClient
     std::string psIP;
 };
 
+class ClientWorker;
+
 class Client : public QObject
 {
     Q_OBJECT
   private:
-    // 1. create listening socket
-    int fd;
-
-    // 2. connect IP and port to socket
-    struct sockaddr_in saddr;
-    int ret;
-
-    int64_t len;
-    int iProgress;
-    std::string sMessage;
-    std::string sMessageTemp;
-
-    // std::vector<uint8_t> sendBuffer;
-    char sendBuffer[NOCHAR];
-    char recvBuffer[NOCHAR];
-    // int recvTimeOutFlag = 0;
-
-    std::thread tEmitSignal;
-    std::atomic<bool> bStop;
-    void EmitSignal();
+    QThread workerThread;
+    ClientWorker *worker = nullptr;
 
   public:
     Client();
