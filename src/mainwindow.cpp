@@ -3,7 +3,6 @@
 
 #include "formcfgdpu.h"
 #include "formdataanalysis.h"
-#include "formsitcp.h"
 #include "formvisualization.h"
 #include <qfiledialog.h>
 #include <qlayoutitem.h>
@@ -72,34 +71,8 @@ void MainWindow::on_action_Save_triggered()
     }
 }
 
-void MainWindow::on_actionSiTCP_triggered()
-{
-    if (formCfgDPU != nullptr)
-    {
-        delete formCfgDPU;
-        formCfgDPU = nullptr;
-    }
-    if (formDataAnalysis != nullptr)
-    {
-        delete formDataAnalysis;
-        formDataAnalysis = nullptr;
-    }
-    if (formVisualization != nullptr)
-    {
-        delete formVisualization;
-        formVisualization = nullptr;
-    }
-    formSiTCP = new FormSiTCP(this);
-    AddWidget(vLayout, formSiTCP);
-}
-
 void MainWindow::on_actionConfigDPU_triggered()
 {
-    if (formSiTCP != nullptr)
-    {
-        delete formSiTCP;
-        formSiTCP = nullptr;
-    }
     if (formDataAnalysis != nullptr)
     {
         delete formDataAnalysis;
@@ -116,11 +89,6 @@ void MainWindow::on_actionConfigDPU_triggered()
 
 void MainWindow::on_actionDataAnalysis_triggered()
 {
-    if (formSiTCP != nullptr)
-    {
-        delete formSiTCP;
-        formSiTCP = nullptr;
-    }
     if (formCfgDPU != nullptr)
     {
         delete formCfgDPU;
@@ -141,11 +109,6 @@ void MainWindow::on_actionVisualization_triggered()
     {
         delete formDataAnalysis;
         formDataAnalysis = nullptr;
-    }
-    if (formSiTCP != nullptr)
-    {
-        delete formSiTCP;
-        formSiTCP = nullptr;
     }
     if (formCfgDPU != nullptr)
     {

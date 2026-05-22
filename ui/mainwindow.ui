@@ -83,7 +83,6 @@
     <property name="title">
      <string>Socket</string>
     </property>
-    <addaction name="actionSiTCP"/>
     <addaction name="actionConfigDPU"/>
    </widget>
    <widget class="QMenu" name="menu_File">
@@ -116,14 +115,6 @@
   <action name="action_Save">
    <property name="text">
     <string>&amp;Save</string>
-   </property>
-   <property name="font">
-    <font/>
-   </property>
-  </action>
-  <action name="actionSiTCP">
-   <property name="text">
-    <string>SiTCP</string>
    </property>
    <property name="font">
     <font/>

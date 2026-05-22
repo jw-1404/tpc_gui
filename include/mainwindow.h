@@ -3,7 +3,6 @@
 
 #include "formcfgdpu.h"
 #include "formdataanalysis.h"
-#include "formsitcp.h"
 #include "formvisualization.h"
 #include <QMainWindow>
 #include <QVBoxLayout>
@@ -33,7 +32,6 @@ class MainWindow : public QMainWindow
     std::string sDataFolder = "./";
 
     FormVisualization *formVisualization = nullptr;
-    FormSiTCP *formSiTCP = nullptr;
     FormDataAnalysis *formDataAnalysis = nullptr;
     FormCfgDPU *formCfgDPU = nullptr;
     void AddWidget(QVBoxLayout *&layout, QWidget *widget);
@@ -42,7 +40,6 @@ class MainWindow : public QMainWindow
     void on_action_Open_triggered();
     void on_action_Save_triggered();
 
-    void on_actionSiTCP_triggered();
     void on_actionConfigDPU_triggered();
 
     void on_actionDataAnalysis_triggered();
