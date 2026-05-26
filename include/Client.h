@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QObject>
-#include <QThread>
 #include <cstdint>
 #include <string>
 #include <thread>
@@ -9,27 +8,12 @@
 
 #define NOCHAR 1024
 
-struct ClientSignal
-{
-    int iProgress;
-    QString sMessage;
-};
-
-struct ParamClient
-{
-    int piPort;
-    std::string psIP;
-};
-
-class ClientWorker;
+struct ClientSignal { int iProgress; QString sMessage; };
+struct ParamClient { int piPort; std::string psIP; };
 
 class Client : public QObject
 {
     Q_OBJECT
-  private:
-    QThread workerThread;
-    ClientWorker *worker = nullptr;
-
   public:
     Client();
     ~Client();
@@ -50,4 +34,8 @@ class Client : public QObject
 
   signals:
     void signalClient(ClientSignal);
+
+  private:
+    class Impl;
+    Impl *impl;
 };

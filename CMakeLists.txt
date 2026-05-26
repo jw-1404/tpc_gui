@@ -12,6 +12,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets Network WebEngineCore WebEngineWidgets Svg)
 
 find_package(ROOT REQUIRED)
+find_package(Boost REQUIRED COMPONENTS system)
 
 if(NOT ROOT_qt6web_FOUND)
     message(FATAL_ERROR "ROOT must be built with Qt6 web support.")
@@ -34,6 +35,7 @@ target_link_libraries(tpc_gui PRIVATE
     Qt6::Core
     Qt6::Widgets
     Qt6::Network
+    Boost::system
     Qt6::WebEngineCore
     Qt6::WebEngineWidgets
     Qt6::Svg
